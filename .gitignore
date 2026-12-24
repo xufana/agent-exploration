@@ -7,3 +7,6 @@ __pycache__/
 
 # generated artifacts
 experiments/runs/
+
+.mypy_cache/
+.ruff_cache/
