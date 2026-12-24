@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: stand
+      POSTGRES_USER: stand
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - experiments:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "stand", "-d", "stand"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    env_file: .env
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      API_PASSWORD: ${API_PASSWORD:?Set API_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  experiments:

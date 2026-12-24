@@ -1,6 +1,6 @@
 {
   "name": "hse-project-tooling",
-  "build": {"dockerfile": "../Dockerfile", "context": ".."},
+  "build": {"dockerfile": "../Dockerfile", "context": "..", "target": "development"},
   "postCreateCommand": "uv sync --dev --locked",
   "customizations": {
     "vscode": {

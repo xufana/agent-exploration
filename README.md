@@ -79,3 +79,58 @@ uv run pytest                            # checks that need no LLM
 ├── third_party/         # tau2-bench v1.0.1 (git submodule, source of domain data)
 └── tests/               # testbed checks
 ```
+
+## Experiment API
+
+Initialize the testbed and configure the local service once. Skip the copy if you already have
+a .env file. Set API_PASSWORD, JWT_SECRET and POSTGRES_PASSWORD to separate random strings
+(run `openssl rand -hex 32` for each). Set the provider key for AGENT_LLM before sending
+messages or running the direct baseline. The example uses the default API_USERNAME.
+
+```bash
+git submodule update --init
+cp -n .env.example .env
+# Edit .env
+docker compose up --build -d
+curl -fsS http://localhost:8000/info
+```
+
+Open [Swagger UI](http://localhost:8000/docs). Use POST /auth/token and paste the
+access_token into Authorize. Tokens expire after one hour. For a shell example,
+use the same password as in .env (requires jq and Bash).
+
+```bash
+base=http://localhost:8000
+read -rs -p 'API password: ' password
+token=$(jq -n --arg p "$password" '{username:"researcher",password:$p}' |
+  curl -fsS "$base/auth/token" -H 'Content-Type: application/json' -d @- | jq -er .access_token)
+unset password
+auth="Authorization: Bearer $token"
+id=$(curl -fsS "$base/experiments" -H "$auth" -H 'Content-Type: application/json' \
+  -d '{"config":"retail","mode":"manual","budget":2}' | jq -er .id)
+curl -fsS "$base/experiments/$id/messages" -H "$auth" -H 'Content-Type: application/json' \
+  -d '{"text":"List your tool names in single backticks."}'
+curl -fsS "$base/experiments/$id/metrics"
+curl -fsS "$base/experiments" -H "$auth" -H 'Content-Type: application/json' \
+  -d '{"config":"retail","mode":"direct","budget":1}'
+```
+
+The last request runs one synchronous question. Compare runs with
+`GET /models/compare?ids=1&ids=2` using actual IDs. Each point counts unique identifiers
+in single backticks in agent replies so far. Precision and recall use the declared tool
+names recorded at creation. A zero denominator gives null. Formatting can affect the
+score. This pilot does not measure reachability, parameter schemas or resources.
+
+Compose runs Alembic before starting one API worker. PostgreSQL retains results in a named
+volume across `docker compose down`. Restarting interrupts active agents. A failed model
+call consumes one turn and closes the run. Only the single researcher can write and read
+dialogues. Metadata and metrics are public. Run `docker compose up -d` after editing
+provider settings. The database password initializes a new volume only.
+
+Checks after `uv sync --locked` and submodule initialization require no provider key.
+
+```bash
+uv run ruff check .
+uv run mypy
+uv run pytest -q
+```
